@@ -44,6 +44,7 @@
             overflow-x: hidden;
             line-height: 1.6;
             min-height: 100vh;
+            touch-action: pan-y; /* Melhor controle de toque */
         }
         
         /* Efeito de partículas */
@@ -197,6 +198,7 @@
             justify-content: center;
             margin-bottom: clamp(2rem, 5vw, 5rem);
             padding: 1rem;
+            position: relative;
         }
         
         .pyramid {
@@ -206,6 +208,8 @@
             transform-style: preserve-3d;
             animation: rotatePyramid 20s infinite linear;
             transition: transform 0.5s;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
         }
         
         .pyramid:hover {
@@ -250,6 +254,64 @@
             transform: translateY(clamp(100px, 25vw, 150px)) rotateX(90deg);
             opacity: 0.7;
             border-radius: 50%;
+        }
+        
+        /* Controles da Pirâmide para Mobile */
+        .pyramid-controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+        
+        .pyramid-btn {
+            background: var(--bg-card);
+            border: 2px solid;
+            border-radius: 50px;
+            padding: 0.8rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
+        .pyramid-btn.play {
+            border-color: var(--n1-color);
+            background: rgba(0, 180, 216, 0.1);
+        }
+        
+        .pyramid-btn.pause {
+            border-color: var(--n2-color);
+            background: rgba(0, 184, 148, 0.1);
+        }
+        
+        .pyramid-btn.reset {
+            border-color: var(--n3-color);
+            background: rgba(168, 85, 247, 0.1);
+        }
+        
+        .pyramid-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .pyramid-btn.play:hover { box-shadow: 0 10px 20px rgba(0, 180, 216, 0.3); }
+        .pyramid-btn.pause:hover { box-shadow: 0 10px 20px rgba(0, 184, 148, 0.3); }
+        .pyramid-btn.reset:hover { box-shadow: 0 10px 20px rgba(168, 85, 247, 0.3); }
+        
+        .mobile-instruction {
+            text-align: center;
+            margin-top: 1rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            display: none;
         }
         
         /* Level Cards */
@@ -573,6 +635,15 @@
             .flow-step {
                 flex: 1 1 min(280px, 100%);
             }
+            
+            .pyramid-controls {
+                gap: 0.8rem;
+            }
+            
+            .pyramid-btn {
+                padding: 0.7rem 1.2rem;
+                font-size: 0.9rem;
+            }
         }
         
         @media (max-width: 768px) {
@@ -603,6 +674,23 @@
             
             .example-list li {
                 align-items: flex-start;
+            }
+            
+            .mobile-instruction {
+                display: block;
+            }
+            
+            .pyramid-controls {
+                gap: 0.6rem;
+                margin-top: 1.5rem;
+            }
+            
+            .pyramid-btn {
+                padding: 0.6rem 1rem;
+                font-size: 0.85rem;
+                flex: 1;
+                min-width: 120px;
+                justify-content: center;
             }
         }
         
@@ -641,6 +729,16 @@
                 width: 100%;
                 max-width: 300px;
             }
+            
+            .pyramid-controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .pyramid-btn {
+                width: 80%;
+                max-width: 200px;
+            }
         }
         
         @media (max-width: 400px) {
@@ -666,6 +764,11 @@
             
             .flow-step {
                 padding: 1.2rem;
+            }
+            
+            .pyramid-btn {
+                padding: 0.5rem 0.8rem;
+                font-size: 0.8rem;
             }
         }
         
@@ -700,6 +803,10 @@
             
             .face-n3 {
                 transform: rotateY(240deg) translateZ(75px);
+            }
+            
+            .pyramid-controls {
+                margin-top: 1rem;
             }
         }
         
@@ -769,6 +876,21 @@
                     <div class="pyramid-base"></div>
                 </div>
             </div>
+            
+            <!-- Controles para Mobile -->
+            <div class="pyramid-controls">
+                <button class="pyramid-btn play" id="playBtn">
+                    <i class="fas fa-play"></i> Girar
+                </button>
+                <button class="pyramid-btn pause" id="pauseBtn">
+                    <i class="fas fa-pause"></i> Pausar
+                </button>
+                <button class="pyramid-btn reset" id="resetBtn">
+                    <i class="fas fa-redo"></i> Resetar
+                </button>
+            </div>
+            
+            <p class="mobile-instruction">Toque na pirâmide para girar manualmente | Deslize para controlar velocidade</p>
             
             <div class="level-cards">
                 <!-- N1 Card -->
@@ -997,6 +1119,151 @@
             });
         });
         
+        // Sistema de controle da pirâmide
+        const pyramid = document.querySelector('.pyramid');
+        let isPlaying = true;
+        let rotation = 0;
+        let rotationSpeed = 0.3;
+        let lastTouchX = 0;
+        let isDragging = false;
+        let autoRotateId = null;
+        
+        // Controles de botão
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // Função para atualizar a rotação da pirâmide
+        function updatePyramidRotation() {
+            if (isPlaying) {
+                rotation += rotationSpeed;
+            }
+            pyramid.style.transform = `rotateY(${rotation}deg)`;
+        }
+        
+        // Loop de animação
+        function animatePyramid() {
+            updatePyramidRotation();
+            autoRotateId = requestAnimationFrame(animatePyramid);
+        }
+        
+        // Iniciar animação
+        animatePyramid();
+        
+        // Controles por botão
+        playBtn.addEventListener('click', function() {
+            isPlaying = true;
+            playBtn.style.opacity = '0.7';
+            pauseBtn.style.opacity = '1';
+        });
+        
+        pauseBtn.addEventListener('click', function() {
+            isPlaying = false;
+            playBtn.style.opacity = '1';
+            pauseBtn.style.opacity = '0.7';
+        });
+        
+        resetBtn.addEventListener('click', function() {
+            rotation = 0;
+            pyramid.style.transform = `rotateY(${rotation}deg)`;
+        });
+        
+        // Controle por toque/mouse
+        let startX = 0;
+        let startY = 0;
+        
+        pyramid.addEventListener('mousedown', startDrag);
+        pyramid.addEventListener('touchstart', startDragTouch);
+        
+        function startDrag(e) {
+            e.preventDefault();
+            isDragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', stopDrag);
+        }
+        
+        function startDragTouch(e) {
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                isDragging = true;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                
+                document.addEventListener('touchmove', dragTouch, { passive: false });
+                document.addEventListener('touchend', stopDrag);
+            }
+        }
+        
+        function drag(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            
+            const deltaX = e.clientX - startX;
+            const deltaY = e.clientY - startY;
+            
+            // Ajustar rotação baseado no movimento horizontal
+            rotation += deltaX * 0.5;
+            startX = e.clientX;
+            
+            // Ajustar velocidade baseado no movimento vertical
+            if (Math.abs(deltaY) > 10) {
+                rotationSpeed = Math.max(0.1, Math.min(2, rotationSpeed + (deltaY * 0.01)));
+            }
+        }
+        
+        function dragTouch(e) {
+            if (!isDragging || e.touches.length !== 1) return;
+            e.preventDefault();
+            
+            const deltaX = e.touches[0].clientX - startX;
+            const deltaY = e.touches[0].clientY - startY;
+            
+            // Ajustar rotação baseado no movimento horizontal
+            rotation += deltaX * 0.5;
+            startX = e.touches[0].clientX;
+            
+            // Ajustar velocidade baseado no movimento vertical
+            if (Math.abs(deltaY) > 10) {
+                rotationSpeed = Math.max(0.1, Math.min(2, rotationSpeed + (deltaY * 0.01)));
+            }
+        }
+        
+        function stopDrag() {
+            isDragging = false;
+            document.removeEventListener('mousemove', drag);
+            document.removeEventListener('touchmove', dragTouch);
+            document.removeEventListener('mouseup', stopDrag);
+            document.removeEventListener('touchend', stopDrag);
+        }
+        
+        // Controle por clique/toque rápido (girar 90 graus)
+        pyramid.addEventListener('click', function(e) {
+            if (!isDragging) {
+                rotation += 90;
+                pyramid.style.transform = `rotateY(${rotation}deg)`;
+            }
+        });
+        
+        // Controle por giroscópio (se disponível)
+        if (window.DeviceOrientationEvent) {
+            window.addEventListener('deviceorientation', function(e) {
+                if (e.gamma !== null && e.beta !== null) {
+                    // Usar movimento do dispositivo para controlar rotação
+                    const gamma = e.gamma; // -90 a 90 (esquerda/direita)
+                    const beta = e.beta;   // -180 a 180 (frente/trás)
+                    
+                    // Ajustar rotação baseado na inclinação lateral
+                    rotation += gamma * 0.05;
+                    
+                    // Ajustar velocidade baseado na inclinação frontal
+                    rotationSpeed = Math.max(0.1, Math.min(2, 0.3 + (beta * 0.005)));
+                }
+            });
+        }
+        
         // Animações ao rolar
         const observerOptions = {
             threshold: 0.1,
@@ -1015,29 +1282,6 @@
         document.querySelectorAll('.level-card, .flow-step').forEach(el => {
             observer.observe(el);
         });
-        
-        // Controle da pirâmide
-        const pyramid = document.querySelector('.pyramid');
-        if (pyramid) {
-            pyramid.addEventListener('mouseenter', () => {
-                pyramid.style.animationPlayState = 'paused';
-            });
-            
-            pyramid.addEventListener('mouseleave', () => {
-                pyramid.style.animationPlayState = 'running';
-            });
-            
-            // Em dispositivos touch, parar animação ao tocar
-            pyramid.addEventListener('touchstart', () => {
-                pyramid.style.animationPlayState = 'paused';
-            });
-            
-            pyramid.addEventListener('touchend', () => {
-                setTimeout(() => {
-                    pyramid.style.animationPlayState = 'running';
-                }, 2000);
-            });
-        }
         
         // Efeito de digitação no título
         const title = document.querySelector('.main-title');
@@ -1080,6 +1324,15 @@
         // Suporte para orientação de tela
         window.addEventListener('orientationchange', function() {
             setTimeout(adjustHeroHeight, 300);
+        });
+        
+        // Parar animação quando não visível para economizar bateria
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                cancelAnimationFrame(autoRotateId);
+            } else {
+                autoRotateId = requestAnimationFrame(animatePyramid);
+            }
         });
     </script>
 </body>
